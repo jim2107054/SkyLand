@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sky Island Combat Simulation</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #0a0a0f;
+            color: #e0e0e0;
+            overflow: hidden;
+        }
+
+        #game-container {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+        }
+
+        #canvas-container {
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Story Intro Overlay */
+        #intro-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(180deg, #0a0a15 0%, #151525 50%, #0a0a15 100%);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            transition: opacity 1s ease-out;
+        }
+
+        #intro-overlay.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .intro-text {
+            max-width: 800px;
+            text-align: center;
+            padding: 40px;
+            opacity: 0;
+            transform: translateY(20px);
+            transition: all 0.8s ease-out;
+        }
+
+        .intro-text.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .intro-text h1 {
+            font-size: 2.5em;
+            margin-bottom: 20px;
+            color: #88ccff;
+            text-shadow: 0 0 30px rgba(136, 204, 255, 0.5);
+        }
+
+        .intro-text p {
+            font-size: 1.2em;
+            line-height: 1.8;
+            color: #aaa;
+            margin-bottom: 15px;
+        }
+
+        .intro-text .highlight {
+            color: #ff8866;
+        }
+
+        .intro-text .unit-s {
+            color: #66aaff;
+            font-weight: bold;
+        }
+
+        .intro-text .unit-i {
+            color: #ff6666;
+            font-weight: bold;
+        }
+
+        #start-btn {
+            margin-top: 30px;
+            padding: 15px 50px;
+            font-size: 1.2em;
+            background: linear-gradient(135deg, #2a4a6a 0%, #1a3a5a 100%);
+            border: 2px solid #4488aa;
+            color: #88ccff;
+            cursor: pointer;
+            border-radius: 5px;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        #start-btn:hover {
+            background: linear-gradient(135deg, #3a5a7a 0%, #2a4a6a 100%);
+            box-shadow: 0 0 20px rgba(68, 136, 170, 0.5);
+            transform: scale(1.05);
+        }
+
+        /* HUD */
+        #hud {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            padding: 15px 25px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            pointer-events: none;
+            z-index: 100;
+        }
+
+        .unit-panel {
+            background: rgba(10, 15, 25, 0.85);
+            border-radius: 8px;
+            padding: 15px 20px;
+            min-width: 200px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(100, 150, 200, 0.3);
+        }
+
+        .unit-panel.strategic {
+            border-left: 4px solid #4488ff;
+        }
+
+        .unit-panel.instinct {
+            border-left: 4px solid #ff4444;
+        }
+
+        .unit-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .unit-name {
+            font-size: 1.1em;
+            font-weight: bold;
+        }
+
+        .unit-panel.strategic .unit-name {
+            color: #88bbff;
+        }
+
+        .unit-panel.instinct .unit-name {
+            color: #ff8888;
+        }
+
+        .unit-score {
+            font-size: 1.4em;
+            font-weight: bold;
+            color: #ffcc00;
+        }
+
+        .stat-bar {
+            height: 8px;
+            background: rgba(50, 50, 70, 0.8);
+            border-radius: 4px;
+            margin: 5px 0;
+            overflow: hidden;
+        }
+
+        .stat-bar-fill {
+            height: 100%;
+            transition: width 0.3s ease;
+        }
+
+        .health-bar .stat-bar-fill {
+            background: linear-gradient(90deg, #44ff44, #88ff44);
+        }
+
+        .energy-bar .stat-bar-fill {
+            background: linear-gradient(90deg, #4488ff, #44aaff);
+        }
+
+        .stat-label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.8em;
+            color: #888;
+        }
+
+        /* Turn Indicator */
+        #turn-indicator {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            pointer-events: none;
+            z-index: 50;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        #turn-indicator.visible {
+            opacity: 1;
+        }
+
+        #turn-indicator .turn-number {
+            font-size: 1.5em;
+            color: #666;
+        }
+
+        #turn-indicator .current-unit {
+            font-size: 2em;
+            font-weight: bold;
+            margin-top: 5px;
+        }
+
+        #turn-indicator.strategic .current-unit {
+            color: #4488ff;
+        }
+
+        #turn-indicator.instinct .current-unit {
+            color: #ff4444;
+        }
+
+        /* Controls */
+        #controls {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 10px;
+            pointer-events: auto;
+            z-index: 100;
+        }
+
+        .control-btn {
+            padding: 10px 20px;
+            background: rgba(30, 40, 60, 0.9);
+            border: 1px solid rgba(100, 150, 200, 0.4);
+            color: #88aacc;
+            cursor: pointer;
+            border-radius: 5px;
+            transition: all 0.2s ease;
+            font-size: 0.9em;
+        }
+
+        .control-btn:hover {
+            background: rgba(50, 70, 100, 0.9);
+            border-color: rgba(100, 150, 200, 0.7);
+        }
+
+        .control-btn.active {
+            background: rgba(60, 100, 150, 0.9);
+            border-color: #4488cc;
+        }
+
+        #speed-control {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: rgba(30, 40, 60, 0.9);
+            padding: 10px 15px;
+            border-radius: 5px;
+            border: 1px solid rgba(100, 150, 200, 0.4);
+        }
+
+        #speed-control label {
+            color: #88aacc;
+            font-size: 0.9em;
+        }
+
+        #speed-slider {
+            width: 80px;
+        }
+
+        /* End Screen */
+        #end-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(5, 5, 15, 0.95);
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+
+        #end-screen.visible {
+            display: flex;
+        }
+
+        .end-content {
+            text-align: center;
+            max-width: 600px;
+        }
+
+        .end-content h1 {
+            font-size: 3em;
+            margin-bottom: 20px;
+        }
+
+        .end-content.winner-s h1 {
+            color: #4488ff;
+        }
+
+        .end-content.winner-i h1 {
+            color: #ff4444;
+        }
+
+        .analysis-section {
+            background: rgba(20, 30, 50, 0.8);
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+            text-align: left;
+        }
+
+        .analysis-section h3 {
+            color: #88aacc;
+            margin-bottom: 15px;
+            border-bottom: 1px solid #334;
+            padding-bottom: 10px;
+        }
+
+        .analysis-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid rgba(100, 100, 120, 0.3);
+        }
+
+        .analysis-row:last-child {
+            border-bottom: none;
+        }
+
+        #restart-btn {
+            margin-top: 30px;
+            padding: 15px 40px;
+            font-size: 1.1em;
+            background: linear-gradient(135deg, #2a4a6a 0%, #1a3a5a 100%);
+            border: 2px solid #4488aa;
+            color: #88ccff;
+            cursor: pointer;
+            border-radius: 5px;
+            transition: all 0.3s ease;
+        }
+
+        #restart-btn:hover {
+            background: linear-gradient(135deg, #3a5a7a 0%, #2a4a6a 100%);
+            box-shadow: 0 0 20px rgba(68, 136, 170, 0.5);
+        }
+
+        /* Action Notification */
+        #action-notification {
+            position: fixed;
+            bottom: 80px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(20, 30, 50, 0.9);
+            padding: 10px 25px;
+            border-radius: 20px;
+            border: 1px solid rgba(100, 150, 200, 0.4);
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            z-index: 90;
+        }
+
+        #action-notification.visible {
+            opacity: 1;
+        }
+
+        /* Loading */
+        #loading {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            z-index: 2000;
+        }
+
+        .loading-spinner {
+            width: 50px;
+            height: 50px;
+            border: 3px solid rgba(100, 150, 200, 0.3);
+            border-top-color: #4488cc;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div id="loading">
+        <div class="loading-spinner"></div>
+        <p>Connecting to simulation...</p>
+    </div>
+
+    <div id="intro-overlay">
+        <div class="intro-text" id="intro-1">
+            <h1>Sky Island Research Outpost</h1>
+            <p>A weathered research facility, abandoned for decades, floats silently among the clouds.</p>
+            <p>Stone walls show erosion. Rusty doors creak. Broken windows let the wind pass through.</p>
+        </div>
+        <div class="intro-text" id="intro-2">
+            <p>Two autonomous combat research units have activated:</p>
+            <p><span class="unit-s">Unit S (Strategist)</span> — optimized for long-term decision-making</p>
+            <p><span class="unit-i">Unit I (Instinct)</span> — optimized for short-term reactions</p>
+        </div>
+        <div class="intro-text" id="intro-3">
+            <p class="highlight">No humans intervene.</p>
+            <p>The environment, physics, and consequences are real and unforgiving.</p>
+            <button id="start-btn">Begin Simulation</button>
+        </div>
+    </div>
+
+    <div id="game-container">
+        <div id="canvas-container"></div>
+        
+        <div id="hud">
+            <div class="unit-panel strategic">
+                <div class="unit-header">
+                    <span class="unit-name">Unit S — Strategist</span>
+                    <span class="unit-score" id="score-s">0</span>
+                </div>
+                <div class="stat-label">
+                    <span>Health</span>
+                    <span id="health-text-s">100/100</span>
+                </div>
+                <div class="stat-bar health-bar">
+                    <div class="stat-bar-fill" id="health-bar-s" style="width: 100%"></div>
+                </div>
+                <div class="stat-label">
+                    <span>Energy</span>
+                    <span id="energy-text-s">100/100</span>
+                </div>
+                <div class="stat-bar energy-bar">
+                    <div class="stat-bar-fill" id="energy-bar-s" style="width: 100%"></div>
+                </div>
+            </div>
+
+            <div class="unit-panel instinct">
+                <div class="unit-header">
+                    <span class="unit-name">Unit I — Instinct</span>
+                    <span class="unit-score" id="score-i">0</span>
+                </div>
+                <div class="stat-label">
+                    <span>Health</span>
+                    <span id="health-text-i">100/100</span>
+                </div>
+                <div class="stat-bar health-bar">
+                    <div class="stat-bar-fill" id="health-bar-i" style="width: 100%"></div>
+                </div>
+                <div class="stat-label">
+                    <span>Energy</span>
+                    <span id="energy-text-i">100/100</span>
+                </div>
+                <div class="stat-bar energy-bar">
+                    <div class="stat-bar-fill" id="energy-bar-i" style="width: 100%"></div>
+                </div>
+            </div>
+        </div>
+
+        <div id="turn-indicator">
+            <div class="turn-number">Turn <span id="turn-number">0</span></div>
+            <div class="current-unit" id="current-unit-name">—</div>
+        </div>
+
+        <div id="action-notification"></div>
+
+        <div id="controls">
+            <button class="control-btn" id="pause-btn">Pause</button>
+            <button class="control-btn" id="reset-btn">Reset</button>
+            <div id="speed-control">
+                <label>Speed:</label>
+                <input type="range" id="speed-slider" min="0.5" max="3" step="0.5" value="1">
+                <span id="speed-value">1x</span>
+            </div>
+        </div>
+    </div>
+
+    <div id="end-screen">
+        <div class="end-content" id="end-content">
+            <h1 id="winner-text">Victory</h1>
+            <div class="analysis-section">
+                <h3>Simulation Analysis</h3>
+                <div class="analysis-row">
+                    <span>Total Turns</span>
+                    <span id="total-turns">0</span>
+                </div>
+                <div class="analysis-row">
+                    <span>Unit S Final Score</span>
+                    <span id="final-score-s">0</span>
+                </div>
+                <div class="analysis-row">
+                    <span>Unit I Final Score</span>
+                    <span id="final-score-i">0</span>
+                </div>
+                <div class="analysis-row">
+                    <span>Unit S Efficiency</span>
+                    <span id="efficiency-s">0%</span>
+                </div>
+                <div class="analysis-row">
+                    <span>Unit I Efficiency</span>
+                    <span id="efficiency-i">0%</span>
+                </div>
+            </div>
+            <button id="restart-btn">New Simulation</button>
+        </div>
+    </div>
+
+    <!-- Three.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    
+    <!-- Game Scripts -->
+    <script src="js/websocket.js"></script>
+    <script src="js/world.js"></script>
+    <script src="js/units.js"></script>
+    <script src="js/effects.js"></script>
+    <script src="js/ui.js"></script>
+    <script src="js/main.js"></script>
+</body>
+</html>
